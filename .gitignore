@@ -1,0 +1,49 @@
+# === Application Secrets & Config ===
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+aws_credentials
+aws_config
+
+# === Docker & Local Build Artifacts ===
+.docker/
+# Avoid ignoring your actual Dockerfile! 
+# But ignore local data volumes if you use them:
+/data/
+
+# === Python (Common for Lambda) ===
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+build/
+dist/
+*.egg-info/
+
+# === Node.js (Common for Lambda) ===
+node_modules/
+npm-debug.log*
+yarn-error.log*
+.npm/
+
+# === OS Metadata ===
+.DS_Store
+Thumbs.db
+.Spotlight-V100
+.Trashes
+
+# === IDEs ===
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# === Infrastructure as Code (Terraform/CDK) ===
+.terraform/
+*.tfstate
+*.tfstate.backup
+cdk.out/

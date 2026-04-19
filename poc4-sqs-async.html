@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>POC 4 · Async Messaging with SQS — Standalone</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Fraunces:wght@400;600;700&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f7f5f0; --surface: #ffffff; --surface2: #f0ede8; --border: #e2ddd6;
+  --text: #1a1714; --text2: #5c5650; --text3: #8c867e;
+  --blue: #1a3f6b; --blue-light: #e8f0f8;
+  --green: #1a6b4a; --green-light: #e8f5ee;
+  --orange: #c8500a; --orange-light: #fdf0e8;
+  --red: #b81c1c; --red-light: #fde8e8;
+  --purple: #6b1a5c; --purple-light: #f5e8f3;
+  --code-bg: #1e1c18; --code-text: #f0ede8;
+  --radius: 8px; --radius-lg: 14px;
+  --shadow: 0 2px 12px rgba(0,0,0,0.08);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); font-size: 15px; line-height: 1.7; }
+.page { max-width: 920px; margin: 0 auto; padding: 0 2rem 4rem; }
+.hero { background: var(--code-bg); color: var(--code-text); padding: 3rem 2rem 2.5rem; text-align: center; }
+.hero-eyebrow { font-family: 'IBM Plex Mono', monospace; font-size: 0.75rem; letter-spacing: 0.15em; color: var(--orange); text-transform: uppercase; margin-bottom: 0.75rem; }
+.hero h1 { font-family: 'Fraunces', serif; font-size: clamp(1.8rem, 4vw, 2.8rem); font-weight: 700; line-height: 1.15; margin-bottom: 0.75rem; }
+.hero-sub { font-size: 1rem; color: #a09a92; max-width: 620px; margin: 0 auto 1.5rem; }
+.hero-meta { display: flex; justify-content: center; gap: 0.5rem; flex-wrap: wrap; }
+.hero-badge { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); padding: 0.35rem 0.85rem; border-radius: 100px; font-family: 'IBM Plex Mono', monospace; font-size: 0.72rem; color: #c8c2bb; }
+h2 { font-family: 'Fraunces', serif; font-size: 1.7rem; font-weight: 600; margin: 2.5rem 0 0.75rem; }
+h3 { font-family: 'Fraunces', serif; font-size: 1.2rem; font-weight: 600; margin: 1.75rem 0 0.5rem; }
+h4 { font-size: 0.85rem; font-weight: 600; margin: 1.25rem 0 0.4rem; color: var(--text2); text-transform: uppercase; letter-spacing: 0.06em; font-family: 'IBM Plex Mono', monospace; }
+p { margin-bottom: 0.75rem; }
+ul, ol { margin: 0.5rem 0 0.75rem 1.4rem; }
+li { margin-bottom: 0.3rem; }
+strong { font-weight: 600; }
+code { font-family: 'IBM Plex Mono', monospace; font-size: 0.82em; background: var(--surface2); border: 1px solid var(--border); padding: 0.12em 0.38em; border-radius: 4px; color: var(--orange); }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.35rem 1.5rem; margin: 1.25rem 0; box-shadow: var(--shadow); }
+.card-title { font-family: 'IBM Plex Mono', monospace; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 0.6rem; }
+.info { border-radius: var(--radius); padding: 0.85rem 1.1rem; margin: 1rem 0; border-left: 3px solid; }
+.info.tip { background: var(--green-light); border-color: var(--green); }
+.info.warn { background: var(--orange-light); border-color: var(--orange); }
+.info.note { background: var(--blue-light); border-color: var(--blue); }
+.info.hook { background: var(--purple-light); border-color: var(--purple); }
+.info-title { font-weight: 600; font-size: 0.88rem; margin-bottom: 0.3rem; }
+.code-wrap { background: var(--code-bg); border-radius: var(--radius); margin: 1rem 0; overflow: hidden; box-shadow: var(--shadow); }
+.code-header { display: flex; justify-content: space-between; padding: 0.5rem 1rem; background: rgba(255,255,255,0.04); border-bottom: 1px solid rgba(255,255,255,0.08); }
+.code-lang, .code-file { font-family: 'IBM Plex Mono', monospace; font-size: 0.7rem; color: #a09a92; }
+.code-lang { text-transform: uppercase; letter-spacing: 0.1em; color: #7a7268; }
+pre { padding: 1rem 1.25rem; overflow-x: auto; font-family: 'IBM Plex Mono', monospace; font-size: 0.82rem; line-height: 1.6; color: var(--code-text); }
+pre .c { color: #6b6358; font-style: italic; }
+pre .k { color: #c8a06a; }
+pre .s { color: #8fba8a; }
+pre .f { color: #d4a0d4; }
+pre .num { color: #e0a060; }
+.table-wrap { overflow-x: auto; margin: 1rem 0; border-radius: var(--radius); border: 1px solid var(--border); }
+table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+thead tr { background: var(--surface2); }
+th { text-align: left; padding: 0.6rem 0.9rem; font-family: 'IBM Plex Mono', monospace; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text2); border-bottom: 1px solid var(--border); }
+td { padding: 0.55rem 0.9rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+tr:last-child td { border-bottom: none; }
+.diagram { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem; margin: 1.25rem 0; text-align: center; box-shadow: var(--shadow); }
+.diagram-title { font-family: 'IBM Plex Mono', monospace; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text3); margin-bottom: 0.75rem; }
+.diagram svg { max-width: 100%; height: auto; }
+.steps { list-style: none; counter-reset: step; }
+.steps > li { counter-increment: step; display: flex; gap: 0.9rem; margin-bottom: 1.3rem; align-items: flex-start; }
+.steps > li::before { content: counter(step); font-family: 'IBM Plex Mono', monospace; font-size: 0.7rem; font-weight: 600; min-width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; background: var(--text); color: var(--bg); border-radius: 6px; margin-top: 0.15rem; flex-shrink: 0; }
+hr { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+footer { text-align: center; color: var(--text3); font-size: 0.78rem; padding: 2.5rem 2rem; border-top: 1px solid var(--border); font-family: 'IBM Plex Mono', monospace; margin-top: 2rem; }
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+@media (max-width: 700px) { .two-col { grid-template-columns: 1fr; } }
+.cost-row { display: flex; gap: 0.6rem; flex-wrap: wrap; margin: 0.75rem 0 1.25rem; }
+.cost-badge { background: var(--surface); border: 1px solid var(--border); padding: 0.4rem 0.85rem; border-radius: var(--radius); font-size: 0.82rem; }
+.cost-badge strong { font-family: 'IBM Plex Mono', monospace; color: var(--orange); }
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <div class="hero-eyebrow">POC 4 · Standalone · ~10 min apply · ~5 min destroy</div>
+  <h1>Async Messaging with SQS</h1>
+  <p class="hero-sub">Stop letting every slow downstream service hold up your API. Drop an event on a queue, respond to the client in milliseconds, let a worker handle the rest.</p>
+  <div class="hero-meta">
+    <span class="hero-badge">Fargate producer</span>
+    <span class="hero-badge">Lambda consumer</span>
+    <span class="hero-badge">SQS + DLQ</span>
+    <span class="hero-badge">~$0.50 for a 2hr session</span>
+  </div>
+</div>
+
+<div class="page">
+
+<h2>What You'll Build</h2>
+<p>A real async pipeline: a Fargate service that accepts orders via HTTP, drops an event on SQS, and returns <code>201</code> instantly. A Lambda picks up messages from the queue in batches and does the "slow work" (email, inventory, notifications). If a message fails 3 times, it goes to a Dead Letter Queue for investigation.</p>
+
+<div class="diagram">
+  <div class="diagram-title">Fig 1 — Async pipeline</div>
+  <svg viewBox="0 0 820 260" xmlns="http://www.w3.org/2000/svg" font-family="DM Sans, sans-serif" font-size="11">
+    <defs>
+      <marker id="arr" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#5c5650"/></marker>
+      <marker id="arr-r" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#b81c1c"/></marker>
+    </defs>
+
+    <rect x="10"  y="110" width="80"  height="40" rx="6" fill="#1e1c18"/>
+    <text x="50"  y="127" text-anchor="middle" fill="white" font-size="10" font-weight="600">Client</text>
+    <text x="50"  y="141" text-anchor="middle" fill="#8c867e" font-size="9">POST /orders</text>
+
+    <rect x="120" y="100" width="100" height="60" rx="6" fill="#1a3f6b"/>
+    <text x="170" y="122" text-anchor="middle" fill="white" font-size="11" font-weight="600">Producer</text>
+    <text x="170" y="138" text-anchor="middle" fill="#a0bcd8" font-size="9">Fargate</text>
+    <text x="170" y="152" text-anchor="middle" fill="#c8a06a" font-size="9">201 &lt; 50ms</text>
+
+    <rect x="250" y="100" width="100" height="60" rx="6" fill="#c8500a"/>
+    <text x="300" y="122" text-anchor="middle" fill="white" font-size="11" font-weight="600">SQS</text>
+    <text x="300" y="138" text-anchor="middle" fill="#ffd8b8" font-size="9">orders queue</text>
+    <text x="300" y="152" text-anchor="middle" fill="#ffd8b8" font-size="9">visibility 60s</text>
+
+    <rect x="380" y="100" width="120" height="60" rx="6" fill="#6b1a5c"/>
+    <text x="440" y="122" text-anchor="middle" fill="white" font-size="11" font-weight="600">Consumer</text>
+    <text x="440" y="138" text-anchor="middle" fill="#d4a0d4" font-size="9">Lambda</text>
+    <text x="440" y="152" text-anchor="middle" fill="#d4a0d4" font-size="9">batch: 5</text>
+
+    <rect x="530" y="75" width="140" height="30" rx="6" fill="#1a6b4a"/>
+    <text x="600" y="95" text-anchor="middle" fill="white" font-size="10">send email / update inventory</text>
+
+    <rect x="530" y="115" width="140" height="30" rx="6" fill="#1a6b4a" opacity="0.8"/>
+    <text x="600" y="135" text-anchor="middle" fill="white" font-size="10">notify warehouse</text>
+
+    <rect x="530" y="155" width="140" height="30" rx="6" fill="#1a6b4a" opacity="0.6"/>
+    <text x="600" y="175" text-anchor="middle" fill="white" font-size="10">log to analytics</text>
+
+    <rect x="250" y="200" width="100" height="40" rx="6" fill="#b81c1c"/>
+    <text x="300" y="217" text-anchor="middle" fill="white" font-size="10" font-weight="600">DLQ</text>
+    <text x="300" y="232" text-anchor="middle" fill="#ffaaaa" font-size="9">after 3 failures</text>
+
+    <line x1="90"  y1="130" x2="118" y2="130" stroke="#5c5650" stroke-width="1.5" marker-end="url(#arr)"/>
+    <line x1="220" y1="130" x2="248" y2="130" stroke="#5c5650" stroke-width="1.5" marker-end="url(#arr)"/>
+    <line x1="350" y1="130" x2="378" y2="130" stroke="#5c5650" stroke-width="1.5" marker-end="url(#arr)"/>
+    <line x1="500" y1="120" x2="528" y2="90" stroke="#1a6b4a" stroke-width="1"/>
+    <line x1="500" y1="130" x2="528" y2="130" stroke="#1a6b4a" stroke-width="1"/>
+    <line x1="500" y1="140" x2="528" y2="170" stroke="#1a6b4a" stroke-width="1"/>
+
+    <line x1="300" y1="160" x2="300" y2="198" stroke="#b81c1c" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#arr-r)"/>
+
+    <text x="15" y="30" fill="#1a6b4a" font-weight="600" font-size="11">The promise</text>
+    <text x="15" y="50" fill="#5c5650" font-size="10">Client gets a response in under 50ms, regardless of</text>
+    <text x="15" y="65" fill="#5c5650" font-size="10">how slow email, inventory, or warehouse APIs are.</text>
+  </svg>
+</div>
+
+<div class="cost-row">
+  <div class="cost-badge">🕐 Apply time <strong>~10 min</strong></div>
+  <div class="cost-badge">💰 2hr session <strong>~$0.50</strong></div>
+  <div class="cost-badge">💡 SQS + Lambda <strong>free tier at POC volume</strong></div>
+</div>
+
+<h2>Theory: Why Async Matters</h2>
+
+<div class="card" style="border-left: 4px solid var(--blue)">
+  <div class="card-title" style="color:var(--blue)">📚 The problem with synchronous calls between services</div>
+  <p>Synchronous calls feel natural. You call a function, wait, get a result. In a distributed system, every sync call couples the caller's <em>availability</em> to the callee's. That's dangerous.</p>
+
+  <p>Imagine your orders service calls email, inventory, and shipping synchronously. All four are fine at 99.9% uptime individually — but together:</p>
+  <ul>
+    <li>Chance all four are up at once: <code>0.999⁴ = 99.6%</code></li>
+    <li>Chance any one is down: <code>0.4%</code> of orders fail entirely</li>
+    <li>If email slows to 5 seconds, every order takes 5 seconds</li>
+  </ul>
+  <p>You've built a <strong>distributed monolith</strong> — the worst of both worlds: all the operational complexity of microservices with none of the resilience.</p>
+
+  <h4>The async solution</h4>
+  <p>With SQS between producer and consumer:</p>
+  <ul>
+    <li><strong>Availability decoupled</strong> — producer can still accept orders when email is down. Messages buffer in the queue.</li>
+    <li><strong>Latency decoupled</strong> — client gets response in 50ms regardless of downstream latency.</li>
+    <li><strong>Retries built in</strong> — SQS redelivers failed messages automatically. No retry logic in your code.</li>
+    <li><strong>Backpressure handled</strong> — traffic spike? Queue grows, consumer scales (or catches up later). No crashes.</li>
+  </ul>
+  <p>The tradeoff is <strong>eventual consistency</strong>. You tell the user "we received your order" (201 Created) before their confirmation email exists. For 99% of use cases that's the right tradeoff.</p>
+
+  <h4>SQS message lifecycle</h4>
+  <ol>
+    <li><strong>Send</strong> — producer calls <code>SendMessage</code>. SQS stores the message across multiple AZs. Durable.</li>
+    <li><strong>Receive</strong> — consumer polls (or SQS pushes to Lambda). The message becomes <strong>invisible</strong> to other consumers for the visibility timeout (60s here).</li>
+    <li><strong>Process</strong> — consumer does its work. During this time, no duplicates — the message is hidden.</li>
+    <li><strong>Delete</strong> — on success, consumer calls <code>DeleteMessage</code>. Permanently removed.</li>
+    <li><strong>Retry</strong> — if consumer crashes or doesn't delete in time, visibility expires, message reappears, next consumer tries.</li>
+    <li><strong>DLQ</strong> — after <code>maxReceiveCount</code> (3) failures, SQS sends the message to the Dead Letter Queue. Human inspection.</li>
+  </ol>
+
+  <h4>Standard vs FIFO queues — we use Standard</h4>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th></th><th>Standard (this POC)</th><th>FIFO</th></tr></thead>
+      <tbody>
+        <tr><td>Throughput</td><td>Unlimited</td><td>300/sec (or 3000 with batching)</td></tr>
+        <tr><td>Order</td><td>Best-effort</td><td>Strict per message group</td></tr>
+        <tr><td>Delivery</td><td>At-least-once</td><td>Exactly-once</td></tr>
+        <tr><td>Use when</td><td>Email, webhooks, async jobs</td><td>Financial tx, inventory updates</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h4>At-least-once → write idempotent consumers</h4>
+  <p>Standard SQS can deliver the same message twice (rare, but it happens). Your consumer must be safe to run twice on the same message. Two patterns:</p>
+  <ul>
+    <li><strong>Idempotency key table</strong> — check "have I processed order-abc-123?" before doing work</li>
+    <li><strong>Conditional writes</strong> — <code>UPDATE orders SET status='sent' WHERE id=? AND status='pending'</code> — second run does nothing</li>
+  </ul>
+  <p>If you don't handle this, customers get two confirmation emails for one order.</p>
+</div>
+
+<h2>The Files</h2>
+
+<div class="info note">
+  <div class="info-title">📁 Folder layout</div>
+  <pre style="background:transparent;color:var(--text);padding:0.5rem 0;font-size:0.82rem">poc4-sqs-async/
+├── main.tf                        <span style="color:var(--text3)"># all infrastructure</span>
+└── services/
+    ├── producer/                  <span style="color:var(--text3)"># Fargate service</span>
+    │   ├── Dockerfile
+    │   ├── package.json
+    │   └── src/index.js           <span style="color:var(--text3)"># Express + SQS SDK</span>
+    └── consumer/
+        └── index.js               <span style="color:var(--text3)"># Lambda handler</span></pre>
+</div>
+
+<h3>The Producer (Fargate)</h3>
+<p>Tiny Express app. The whole point: <code>POST /orders</code> writes to SQS and returns immediately.</p>
+
+<div class="code-wrap">
+  <div class="code-header"><span class="code-lang">JavaScript</span><span class="code-file">services/producer/src/index.js (key part)</span></div>
+  <pre><span class="k">const</span> { SQSClient, SendMessageCommand } = <span class="f">require</span>(<span class="s">'@aws-sdk/client-sqs'</span>);
+<span class="k">const</span> sqs = <span class="k">new</span> <span class="f">SQSClient</span>({ region: process.env.AWS_REGION });
+
+app.<span class="f">post</span>(<span class="s">'/orders'</span>, <span class="k">async</span> (req, res) => {
+  <span class="k">const</span> { user_id, item, amount } = req.body;
+
+  <span class="k">const</span> order = {
+    id:        <span class="s">`ord_${Date.now()}_${Math.random().toString(36).slice(2,8)}`</span>,
+    user_id, item, amount,
+    createdAt: <span class="k">new</span> <span class="f">Date</span>().<span class="f">toISOString</span>()
+  };
+
+  <span class="k">await</span> sqs.<span class="f">send</span>(<span class="k">new</span> <span class="f">SendMessageCommand</span>({
+    QueueUrl:    process.env.QUEUE_URL,
+    MessageBody: <span class="f">JSON</span>.<span class="f">stringify</span>(order),
+  }));
+
+  <span class="c">// Returns in ~30ms — no waiting on email, inventory, anything</span>
+  res.status(<span class="num">201</span>).<span class="f">json</span>({ accepted: <span class="k">true</span>, order });
+});
+</pre>
+</div>
+
+<p>The producer has two extra endpoints for demos:</p>
+<ul>
+  <li><code>GET /queue/stats</code> — see queue depth in real time</li>
+  <li><code>POST /orders/bad</code> — sends a "poison" message that the consumer will fail on (demos the DLQ)</li>
+</ul>
+
+<h3>The Consumer (Lambda)</h3>
+<p>Lambda is triggered automatically when messages arrive. Processes up to 5 at a time.</p>
+
+<div class="code-wrap">
+  <div class="code-header"><span class="code-lang">JavaScript</span><span class="code-file">services/consumer/index.js</span></div>
+  <pre><span class="k">exports</span>.handler = <span class="k">async</span> (event) => {
+  <span class="k">const</span> batchItemFailures = [];
+
+  <span class="k">for</span> (<span class="k">const</span> record of event.Records) {
+    <span class="k">try</span> {
+      <span class="k">const</span> order = <span class="f">JSON</span>.<span class="f">parse</span>(record.body);
+
+      <span class="c">// Simulated failure for DLQ demo</span>
+      <span class="k">if</span> (order.__poison) <span class="k">throw new Error</span>(<span class="s">'poison message'</span>);
+
+      <span class="c">// In production: email, inventory, warehouse, etc.</span>
+      console.<span class="f">log</span>(<span class="s">`Processing order ${order.id}`</span>);
+
+    } <span class="k">catch</span> (err) {
+      <span class="c">// Only THIS message retries — not the whole batch of 5</span>
+      batchItemFailures.<span class="f">push</span>({ itemIdentifier: record.messageId });
+    }
+  }
+
+  <span class="k">return</span> { batchItemFailures };
+};
+</pre>
+</div>
+
+<div class="info warn">
+  <div class="info-title">⚠️ The partial batch failure pattern matters</div>
+  <p>Without <code>batchItemFailures</code>, if 1 out of 5 messages fails, all 5 get retried. You'd email the same customer 4 extra times. With it, only the actual failure retries.</p>
+  <p>The magic is also in Terraform — you must set <code>function_response_types = ["ReportBatchItemFailures"]</code> on the event source mapping or Lambda ignores your return value.</p>
+</div>
+
+<h3>The Terraform — Key Settings</h3>
+
+<p>Full file is <code>main.tf</code>. Here are the knobs that matter most:</p>
+
+<div class="code-wrap">
+  <div class="code-header"><span class="code-lang">HCL · Terraform</span><span class="code-file">main.tf (SQS section)</span></div>
+  <pre><span class="c"># DLQ must be created first — the main queue references it</span>
+resource <span class="s">"aws_sqs_queue"</span> <span class="s">"orders_dlq"</span> {
+  name                      = <span class="s">"${var.env}-orders-dlq"</span>
+  message_retention_seconds = <span class="num">1209600</span>   <span class="c"># 14 days</span>
+}
+
+resource <span class="s">"aws_sqs_queue"</span> <span class="s">"orders"</span> {
+  name                       = <span class="s">"${var.env}-orders"</span>
+  visibility_timeout_seconds = <span class="num">60</span>      <span class="c"># must be >= Lambda timeout</span>
+  message_retention_seconds  = <span class="num">86400</span>
+
+  redrive_policy = <span class="f">jsonencode</span>({
+    deadLetterTargetArn = aws_sqs_queue.orders_dlq.arn
+    maxReceiveCount     = <span class="num">3</span>          <span class="c"># 3 failures → DLQ</span>
+  })
+}
+
+<span class="c"># Wire SQS → Lambda</span>
+resource <span class="s">"aws_lambda_event_source_mapping"</span> <span class="s">"sqs_trigger"</span> {
+  event_source_arn = aws_sqs_queue.orders.arn
+  function_name    = aws_lambda_function.consumer.arn
+  batch_size       = <span class="num">5</span>
+  function_response_types = [<span class="s">"ReportBatchItemFailures"</span>]   <span class="c"># critical</span>
+}
+</pre>
+</div>
+
+<div class="info note">
+  <div class="info-title">💡 Key design decisions</div>
+  <ul>
+    <li><strong><code>visibility_timeout_seconds = 60</code>, Lambda <code>timeout = 30</code></strong> — visibility must be &gt;= Lambda timeout. If equal or shorter, SQS will redeliver the message while Lambda is still processing it. Duplicate processing.</li>
+    <li><strong><code>maxReceiveCount = 3</code></strong> — 3 attempts before DLQ. Low enough that bad messages don't block forever, high enough to tolerate transient failures.</li>
+    <li><strong><code>batch_size = 5</code></strong> — Lambda gets up to 5 messages per invocation. Bigger batches = cheaper (fewer invocations) but more to lose on error. 5–10 is typical.</li>
+    <li><strong>Producer IAM scoped to <em>just</em> <code>aws_sqs_queue.orders.arn</code></strong> — producer can't read or delete messages, only send. Consumer gets the opposite set of permissions. Least privilege.</li>
+  </ul>
+</div>
+
+<h2>Run It</h2>
+
+<ol class="steps">
+  <li><div>
+    <strong>Apply the Terraform</strong>
+    <div class="code-wrap">
+      <div class="code-header"><span class="code-lang">Bash</span></div>
+      <pre>cd poc4-sqs-async/
+terraform init
+terraform apply    <span class="c"># ~8 min (NAT GW + ALB warmup)</span>
+
+<span class="k">export</span> AWS_REGION=us-east-2
+<span class="k">export</span> ALB=$(terraform output -raw alb_dns)
+<span class="k">export</span> ECR_URL=$(terraform output -raw ecr_url)
+<span class="k">export</span> CLUSTER=$(terraform output -raw cluster_name)
+<span class="k">export</span> QUEUE_URL=$(terraform output -raw queue_url)
+<span class="k">export</span> DLQ_URL=$(terraform output -raw dlq_url)
+<span class="k">export</span> LOG_GROUP=$(terraform output -raw consumer_log_group)</pre>
+    </div>
+  </div></li>
+
+  <li><div>
+    <strong>Build + push producer image</strong>
+    <div class="code-wrap">
+      <div class="code-header"><span class="code-lang">Bash</span></div>
+      <pre>ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+
+aws ecr get-login-password --region $AWS_REGION | \
+  docker login --username AWS --password-stdin \
+  $ACCOUNT.dkr.ecr.$AWS_REGION.amazonaws.com
+
+cd services/producer
+docker build --platform linux/amd64 -t producer:latest .
+docker tag  producer:latest $ECR_URL:latest
+docker push $ECR_URL:latest
+cd ../..
+
+aws ecs update-service --cluster $CLUSTER --service producer \
+  --force-new-deployment --region $AWS_REGION
+aws ecs wait services-stable --cluster $CLUSTER \
+  --services producer --region $AWS_REGION
+<span class="k">echo</span> <span class="s">"✅ producer running"</span></pre>
+    </div>
+  </div></li>
+
+  <li><div>
+    <strong>Open a second terminal, tail the Lambda logs</strong>
+    <div class="code-wrap">
+      <div class="code-header"><span class="code-lang">Bash · Terminal 2</span></div>
+      <pre><span class="k">export</span> AWS_REGION=us-east-2
+<span class="k">export</span> LOG_GROUP=$(terraform output -raw consumer_log_group)
+aws logs tail $LOG_GROUP --follow --region $AWS_REGION</pre>
+    </div>
+  </div></li>
+
+  <li><div>
+    <strong>Send a good order</strong>
+    <div class="code-wrap">
+      <div class="code-header"><span class="code-lang">Bash</span></div>
+      <pre>curl -X POST http://$ALB/orders \
+  -H <span class="s">"Content-Type: application/json"</span> \
+  -d <span class="s">'{"user_id":"alice","item":"Widget","amount":29.99}'</span>
+
+<span class="c"># Response comes back in &lt;50ms.
+# Watch terminal 2 — you'll see the Lambda log the order.</span></pre>
+    </div>
+  </div></li>
+
+  <li><div>
+    <strong>Send a poison message and watch the DLQ</strong>
+    <div class="code-wrap">
+      <div class="code-header"><span class="code-lang">Bash</span></div>
+      <pre><span class="c"># Send a message the consumer will fail on</span>
+curl -X POST http://$ALB/orders/bad
+
+<span class="c"># Watch terminal 2 — you'll see THREE failure attempts over ~3 min
+# (each retry waits for visibility_timeout to expire)
+
+# Check DLQ depth</span>
+aws sqs get-queue-attributes \
+  --queue-url $DLQ_URL \
+  --attribute-names ApproximateNumberOfMessages \
+  --region $AWS_REGION
+<span class="c"># After 3 failures, ApproximateNumberOfMessages = 1</span></pre>
+    </div>
+  </div></li>
+
+  <li><div>
+    <strong>Inspect the DLQ message</strong>
+    <div class="code-wrap">
+      <div class="code-header"><span class="code-lang">Bash</span></div>
+      <pre>aws sqs receive-message \
+  --queue-url $DLQ_URL \
+  --region $AWS_REGION \
+  --max-number-of-messages 1 \
+  --query <span class="s">'Messages[0].Body'</span>
+
+<span class="c"># Output: the original poison message body
+# In production you'd: diagnose, fix consumer, redrive back to main queue</span></pre>
+    </div>
+  </div></li>
+</ol>
+
+<h2>Explore in Console</h2>
+
+<div class="card">
+  <div class="card-title" style="color:var(--blue)">🖥 Where to click</div>
+
+  <h4>SQS → Queues → poc4-orders</h4>
+  <ul>
+    <li><strong>Monitoring tab</strong> — live graphs of messages sent/received/deleted. Useful to see the "pulse" of async traffic.</li>
+    <li><strong>Send and receive messages</strong> button — manually send a test message or peek at what's in the queue without deleting it.</li>
+    <li>Notice the <strong>Dead Letter Queue</strong> section shows the redrive policy. Click the DLQ name to jump to it.</li>
+  </ul>
+
+  <h4>SQS → Queues → poc4-orders-dlq</h4>
+  <ul>
+    <li>After your poison message test, <strong>ApproximateNumberOfMessages</strong> = 1.</li>
+    <li>Use the <strong>Start DLQ redrive</strong> button (top right) to push messages back to the source queue after you've fixed the consumer. Real production workflow.</li>
+  </ul>
+
+  <h4>Lambda → Functions → poc4-consumer</h4>
+  <ul>
+    <li><strong>Monitor tab</strong> — see invocations, errors, duration. Each batch = one invocation.</li>
+    <li><strong>Configuration → Triggers</strong> — shows the SQS event source mapping. Batch size, visibility, and "Report batch item failures" are listed here.</li>
+    <li><strong>CloudWatch → Logs</strong> — the tailing you did in terminal 2.</li>
+  </ul>
+
+  <h4>CloudWatch → Alarms → poc4-dlq-not-empty</h4>
+  <ul>
+    <li>Fires when DLQ has any messages. Currently green (in OK state) until you sent the poison message — then it should be in ALARM.</li>
+    <li>In production: wire this to SNS → PagerDuty / Slack. Any DLQ message means a human should look.</li>
+  </ul>
+</div>
+
+<h2>Simulations</h2>
+
+<div class="two-col">
+  <div class="card" style="border-top: 3px solid var(--orange)">
+    <div class="card-title" style="color:var(--orange)">📊 Queue backpressure</div>
+    <p>Send 100 orders quickly. Watch queue depth spike, then drain as Lambda catches up.</p>
+    <div class="code-wrap" style="margin:0">
+      <div class="code-header"><span class="code-lang">Bash</span></div>
+      <pre><span class="k">for</span> i in $(seq 1 100); <span class="k">do</span>
+  curl -s -X POST http://$ALB/orders \
+    -H <span class="s">"Content-Type: application/json"</span> \
+    -d <span class="s">"{\"user_id\":\"u$i\",\"item\":\"W\",\"amount\":1}"</span> \
+    -o /dev/null &
+<span class="k">done</span>
+wait
+
+<span class="c"># Watch queue drain</span>
+curl http://$ALB/queue/stats</pre>
+    </div>
+  </div>
+
+  <div class="card" style="border-top: 3px solid var(--red)">
+    <div class="card-title" style="color:var(--red)">💣 Consumer failure</div>
+    <p>Disable Lambda. Messages pile up. Re-enable. They all drain quickly.</p>
+    <div class="code-wrap" style="margin:0">
+      <div class="code-header"><span class="code-lang">Bash</span></div>
+      <pre>FN=$(terraform output -raw cluster_name | sed <span class="s">'s/cluster/consumer/'</span>)
+
+<span class="c"># Disable Lambda's SQS trigger</span>
+UUID=$(aws lambda list-event-source-mappings \
+  --function-name $FN \
+  --region $AWS_REGION \
+  --query <span class="s">'EventSourceMappings[0].UUID'</span> -o text)
+
+aws lambda update-event-source-mapping \
+  --uuid $UUID --no-enabled --region $AWS_REGION
+
+<span class="c"># Send 20 orders → they buffer in queue, Lambda doesn't run</span>
+<span class="k">for</span> i in $(seq 1 20); <span class="k">do</span>
+  curl -X POST http://$ALB/orders -H <span class="s">"Content-Type: application/json"</span> \
+    -d <span class="s">"{\"item\":\"W\",\"amount\":1}"</span>
+<span class="k">done</span>
+
+<span class="c"># Re-enable — Lambda drains backlog in seconds</span>
+aws lambda update-event-source-mapping \
+  --uuid $UUID --enabled --region $AWS_REGION</pre>
+    </div>
+  </div>
+
+  <div class="card" style="border-top: 3px solid var(--purple)">
+    <div class="card-title" style="color:var(--purple)">🔁 DLQ redrive</div>
+    <p>Push poison messages back to main queue from the DLQ (real production workflow after fixing a bug).</p>
+    <div class="code-wrap" style="margin:0">
+      <div class="code-header"><span class="code-lang">Console</span></div>
+      <pre>1. SQS console → DLQ → <span class="s">"Start DLQ redrive"</span>
+2. Choose <span class="s">"Redrive to source queue"</span>
+3. Messages go back to main queue
+4. If consumer is fixed, they process OK
+5. If still broken, they DLQ again after 3 tries</pre>
+    </div>
+  </div>
+
+  <div class="card" style="border-top: 3px solid var(--blue)">
+    <div class="card-title" style="color:var(--blue)">⏱ Latency comparison</div>
+    <p>Compare sync API latency vs async POST /orders.</p>
+    <div class="code-wrap" style="margin:0">
+      <div class="code-header"><span class="code-lang">Bash</span></div>
+      <pre><span class="c"># Our async endpoint — notice the TIME</span>
+time curl -X POST http://$ALB/orders \
+  -H <span class="s">"Content-Type: application/json"</span> \
+  -d <span class="s">'{"item":"x","amount":1}'</span>
+
+<span class="c"># Should be ~30-80ms.
+# In a sync version calling 3 downstream services,
+# you'd see 500ms+ in the best case.</span></pre>
+    </div>
+  </div>
+</div>
+
+<h2>Key Learnings</h2>
+
+<div class="card" style="border-left: 4px solid var(--green)">
+  <div class="card-title" style="color:var(--green)">✅ Takeaways</div>
+  <ul>
+    <li><strong>Async decouples availability.</strong> Producer keeps accepting orders even when consumer or downstream services are down. Messages buffer. No cascade failures.</li>
+    <li><strong>DLQs are mandatory, not optional.</strong> Without a DLQ, bad messages either block the queue forever or disappear silently. Always create one, always alarm on any messages in it.</li>
+    <li><strong>Visibility timeout &gt;= consumer timeout.</strong> Violating this is the #1 SQS bug. It causes duplicate processing.</li>
+    <li><strong>Partial batch failure stops retry amplification.</strong> Without <code>ReportBatchItemFailures</code>, 1 bad message in 5 means 5 retries = 4 duplicates.</li>
+    <li><strong>Idempotent consumers are not optional for Standard queues.</strong> Duplicate delivery is rare but guaranteed to happen. Design for it.</li>
+    <li><strong>IAM scoping matters.</strong> Producer gets <code>sqs:SendMessage</code> only. Consumer gets <code>Receive</code> + <code>Delete</code> only. Neither has access to the other's capabilities.</li>
+    <li><strong>Event source mapping</strong> is Lambda's "subscription" to SQS. Disable it to stop processing without deleting resources — useful for maintenance or debugging.</li>
+  </ul>
+</div>
+
+<div class="info hook">
+  <div class="info-title">🧠 Memory hook — "The Post Office"</div>
+  SQS is a post office. Producer drops a letter in the mailbox and walks away — it doesn't wait for the letter to arrive. Lambda is the mail carrier picking up batches of letters. If delivery fails, the letter goes back in the box (retry). After 3 failures, it ends up in the returns department (DLQ) for human review. The sender never knew anything went wrong — because as far as they're concerned, the order was accepted successfully.
+</div>
+
+<h2>Destroy</h2>
+
+<div class="code-wrap">
+  <div class="code-header"><span class="code-lang">Bash</span></div>
+  <pre>terraform destroy
+<span class="c"># Type "yes". Takes ~5 minutes. NAT GW is the slowest.</span>
+
+<span class="c"># Verify</span>
+aws sqs list-queues --region $AWS_REGION
+aws lambda list-functions --region $AWS_REGION \
+  --query <span class="s">'Functions[?starts_with(FunctionName, `poc4`)].FunctionName'</span>
+aws ec2 describe-nat-gateways --region $AWS_REGION \
+  --filter Name=state,Values=available \
+  --query <span class="s">'NatGateways[*].NatGatewayId'</span></pre>
+</div>
+
+</div>
+
+<footer>
+  POC 4 · Async Messaging with SQS · Standalone · Part of the Microservices Director's Playbook
+</footer>
+
+</body>
+</html>
